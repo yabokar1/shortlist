@@ -107,9 +107,35 @@ input[type="text"] {
 
 ul { margin: 8px 0 16px; padding-left: 18px; }
 
-.empty { color: #6d655b; }
+.empty, .note { color: #6d655b; }
+
+.note { margin: 0 0 12px; }
+
+.layout.single { grid-template-columns: 1fr; }
+.layout.single.open { grid-template-columns: minmax(280px, 1fr) minmax(320px, 420px); }
+
+.tabs { display: flex; gap: 8px; flex-wrap: wrap; padding: 8px 28px 16px; }
+.tabs button[aria-selected="true"] { background: #1d1a16; color: #f7f4ee; }
+
+.gate {
+  max-width: 640px;
+  margin: 64px auto;
+  padding: 8px 28px;
+}
+.upload { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; margin-top: 24px; }
+.upload input { font: inherit; }
+.bar {
+  height: 8px;
+  margin-top: 28px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #1d1a16 0%, #e2b657 50%, #1d1a16 100%);
+  background-size: 200% 100%;
+  animation: slide 1.2s linear infinite;
+}
+@keyframes slide { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.resume h2, .resume h3 { font-family: Georgia, serif; font-weight: 500; }
 
 @media (max-width: 980px) {
   header, .layout, .layout.open { display: block; }
-  .rail, .list, .detail { margin-bottom: 16px; }
+  .list, .detail { margin-bottom: 16px; }
 }

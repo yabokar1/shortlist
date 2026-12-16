@@ -2,11 +2,12 @@ import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 import { draftApplication, reviewStatus } from "../src/apply/draft.js"
 import { publicJobUrl } from "../src/apply/page.js"
-import { visibleJobs } from "../src/desk.js"
+import { jobsForTab, visibleJobs } from "../src/desk.js"
 import { MapMemory } from "../src/memory/map.js"
 import { allFacts, formatMonths, fullTimeMonths, loadProfile } from "../src/profile.js"
 import { skills } from "../src/rank/lexicon.js"
 import { rankPosting } from "../src/rank/score.js"
+import { parseResume } from "../src/resume/parse.js"
 import { fromRemotive, keepTitle } from "../src/search/boards.js"
 import { runSearch } from "../src/search/run.js"
 import { narrate } from "../src/explain.js"
@@ -142,6 +143,10 @@ describe("search memory", () => {
     const job = { posting: posting({ id: "remotive:9" }), rank: { band: "interview" } as Rank }
     expect(visibleJobs([job], { "remotive:9": "pass" }, "active")).toHaveLength(0)
     expect(visibleJobs([job], { "remotive:9": "save" }, "active")[0]?.posting.id).toBe("remotive:9")
+    const passed = jobsForTab([job], { "remotive:9": "pass" }, "passed")
+    const interview = jobsForTab([job], { "remotive:9": "pass" }, "interview")
+    expect(passed).toHaveLength(1)
+    expect(interview).toHaveLength(0)
   })
 
   it("does not call a board again inside six hours", async () => {
@@ -175,6 +180,30 @@ describe("search memory", () => {
     expect(job?.url).toBe("https://remotive.com/remote-jobs/northwind")
     expect(job?.description).toBe("Python")
     expect(keepTitle("Personalreferent")).toBe(false)
+  })
+})
+
+describe("resume upload", () => {
+  it("reads dated roles and bullets from resume text", () => {
+    const parsed = parseResume(`Yonis Abokar
+yabokar@gmail.com
+
+Work Experience
+Software Engineer May 2024 – Feb. 2025
+Tectmind
+• Built an agentic AI assistant with LangGraph and the OpenAI API and RAG over PostGIS
+for non-technical users.
+
+Skills
+Languages listed: Python, TypeScript, C#
+`)
+    expect(parsed.name).toBe("Yonis Abokar")
+    expect(parsed.roles[0]?.org).toBe("Tectmind")
+    expect(parsed.roles[0]?.kind).toBe("full-time")
+    expect(parsed.roles[0]?.facts).toHaveLength(1)
+    expect(parsed.roles[0]?.facts[0]?.text).toContain("non-technical users")
+    expect(parsed.roles[0]?.facts[0]?.skills).toEqual(expect.arrayContaining(["langgraph", "openai", "rag"]))
+    expect(parsed.lines.some((line) => line.skills.includes("python"))).toBe(true)
   })
 })
 
