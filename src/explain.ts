@@ -1,6 +1,9 @@
 import type { Rank } from "./types.js"
 
-export async function narrate(rank: Rank, env: NodeJS.ProcessEnv = process.env): Promise<{ narrationSource: "rules" | "openai" | "gemini"; text: string; scoreSource: "rules" }> {
+export async function narrate(
+  rank: Rank,
+  env: { OPENAI_API_KEY?: string; GEMINI_API_KEY?: string; OPENAI_MODEL?: string; GEMINI_MODEL?: string } = process.env as Record<string, string | undefined>
+): Promise<{ narrationSource: "rules" | "openai" | "gemini"; text: string; scoreSource: "rules" }> {
   const rules = rank.rationale.join(" ")
   const packet = JSON.stringify({
     score: rank.score,

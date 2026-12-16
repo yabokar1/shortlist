@@ -53,7 +53,7 @@ function rail() {
     node.append(p(`${role.title}, ${role.org}`))
   }
   node.append(h2("Memory"))
-  node.append(p(state.redis ? "Redis is holding seen jobs, saves, passes, and the schedule." : "Redis is not running, so the agent cannot remember a pass."))
+  node.append(p(state.redis ? "Redis is holding seen jobs, saves, passes, and the schedule." : "Saves and passes stay for this run of the site. A restart clears them."))
   if (state.schedule) {
     node.append(p(`Next search: ${state.schedule.nextRunAt ? new Date(state.schedule.nextRunAt).toLocaleString() : "after the first run"}.`))
   }

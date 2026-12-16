@@ -3,15 +3,21 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "start": "tsx src/server.ts",
+    "dev": "next dev --hostname 127.0.0.1 --port 4174",
+    "build": "next build",
+    "start": "next start --hostname 0.0.0.0",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "next": "^15.1.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
     "redis": "^4.7.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "@types/react": "19.3.4",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8"

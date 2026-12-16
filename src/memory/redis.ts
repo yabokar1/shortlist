@@ -8,7 +8,7 @@ export class RedisMemory implements AgentMemory {
   constructor(private readonly client: RedisClientType) {}
 
   static async connect(url = process.env.REDIS_URL || "redis://127.0.0.1:6379") {
-    const client = createClient({ url })
+    const client = createClient({ url, socket: { connectTimeout: 800 } })
     client.on("error", () => {})
     await client.connect()
     return new RedisMemory(client as RedisClientType)

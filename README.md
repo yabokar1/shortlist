@@ -42,13 +42,15 @@ Passed jobs stay passed. That memory is in Redis, along with saves, the schedule
 
 Node 22 and Redis on `127.0.0.1:6379`.
 
+Open the site from the link in Grok Build after you confirm the publish. On your own machine:
+
 ```bash
 npm install
 npm test
-npm start
+npm run dev
 ```
 
-Open http://127.0.0.1:4174.
+The local desk is http://127.0.0.1:4174. `npm run build` then `npm start` runs the production server. Redis is optional. Without it, saves last until the process stops.
 
 The resume the ranker is allowed to use is `data/profile.json`. Edit that file when the resume changes, then re-rank. A test fails if a fact names a skill the lexicon does not know.
 
