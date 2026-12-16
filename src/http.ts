@@ -4,13 +4,12 @@ import { readPublicPage } from "./apply/read.js"
 import { visibleJobs } from "./desk.js"
 import { loadEnv } from "./env.js"
 import { narrate } from "./explain.js"
-import { MapMemory } from "./memory/map.js"
-import { RedisMemory } from "./memory/redis.js"
+import { PgMemory } from "./memory/pg.js"
 import { clampInterval, type AgentMemory } from "./memory/types.js"
 import { formatMonths, fullTimeMonths, loadProfile } from "./profile.js"
 import { liveBoards, sourceLabel } from "./search/boards.js"
 import { runSearch } from "./search/run.js"
-import { SqliteStore } from "./store/sqlite.js"
+import { PgJobStore } from "./store/pg.js"
 import type { JobStore } from "./store/types.js"
 import type { Profile } from "./types.js"
 
@@ -21,6 +20,7 @@ type Desk = {
   store: JobStore
   memory: AgentMemory
   redis: boolean
+  durable: boolean
 }
 
 const globalDesk = globalThis as { shortlistDesk?: Promise<Desk> }
@@ -34,23 +34,13 @@ export function getDesk(): Promise<Desk> {
 }
 
 async function openDesk(): Promise<Desk> {
-  const published = (process.env.CURSOR_APP_ID?.trim() ?? "") !== ""
   const profile = loadProfile(path.join(process.cwd(), "data", "profile.json"))
-  const store = new SqliteStore(published ? "/tmp/shortlist.sqlite" : path.join(process.cwd(), "data", "shortlist.sqlite"))
-  let memory: AgentMemory = new MapMemory()
-  let redis = false
-  if (!published || process.env.REDIS_URL) {
-    try {
-      memory = await RedisMemory.connect()
-      redis = true
-    } catch {
-      memory = new MapMemory()
-    }
-  }
-  if (store.listJobs().length === 0) {
+  const store = new PgJobStore()
+  const memory = new PgMemory()
+  if ((await store.listJobs()).length === 0) {
     await runSearch({ profile, memory, store, boards: liveBoards(), now: new Date(), refresh: true })
   }
-  const desk = { profile, store, memory, redis }
+  const desk = { profile, store, memory, redis: false, durable: true }
   setInterval(() => {
     void (async () => {
       const schedule = await memory.getSchedule()
@@ -86,14 +76,14 @@ export async function handleApi(request: Request): Promise<Response> {
     const plain = url.pathname.match(/^\/api\/jobs\/([^/]+)$/)
     const id = decodeURIComponent((action?.[1] || plain?.[1] || "").trim())
     if (!id) return json({ error: "not_found" }, 404)
-    const job = desk.store.get(id)
+    const job = await desk.store.get(id)
     if (!job) return json({ error: "not_found", message: "That posting is not in the desk." }, 404)
     if (request.method === "GET" && plain) {
       return json({
         posting: job.posting,
         pageText: job.pageText,
         rank: job.rank,
-        draft: desk.store.getDraft(id),
+        draft: await desk.store.getDraft(id),
         sourceLabel: sourceLabel[job.posting.source],
         feedback: await desk.memory.feedbackOf(id)
       })
@@ -108,7 +98,7 @@ export async function handleApi(request: Request): Promise<Response> {
     if (action[2] === "read") {
       const page = await readPublicPage(job.posting.url)
       if (!page.ok) return json({ error: "page", message: page.reason }, 400)
-      desk.store.setPageText(id, page.text)
+      await desk.store.setPageText(id, page.text)
       return json({ text: page.text })
     }
     if (action[2] === "explain") {
@@ -119,7 +109,7 @@ export async function handleApi(request: Request): Promise<Response> {
     if (action[2] === "draft") {
       try {
         const draft = draftApplication(desk.profile, job.posting, job.rank)
-        desk.store.saveDraft(id, draft, new Date().toISOString())
+        await desk.store.saveDraft(id, draft, new Date().toISOString())
         return json(draft)
       } catch (error) {
         if (error instanceof DraftError) return json({ error: "screened-out", message: "This posting was screened out. There is no letter to send." }, 409)
@@ -131,9 +121,9 @@ export async function handleApi(request: Request): Promise<Response> {
       if (status === "approved" && body.confirmed !== true) {
         return json({ error: "confirm", message: "Read the letter and the do-not-claim notes, then confirm." }, 400)
       }
-      const existing = desk.store.getDraft(id) ?? draftApplication(desk.profile, job.posting, job.rank)
+      const existing = (await desk.store.getDraft(id)) ?? draftApplication(desk.profile, job.posting, job.rank)
       const next = { ...existing, status }
-      desk.store.saveDraft(id, next, new Date().toISOString())
+      await desk.store.saveDraft(id, next, new Date().toISOString())
       return json(next)
     } catch (error) {
       if (error instanceof DraftError) return json({ error: "screened-out", message: "This posting was screened out. There is no letter to send." }, 409)
@@ -166,7 +156,7 @@ async function runOnce(desk: Desk, body: Record<string, unknown>): Promise<Respo
 
 async function statePayload(desk: Desk, band: "active" | "screened") {
   const feedback = await desk.memory.allFeedback()
-  const jobs = desk.store.listJobs()
+  const jobs = await desk.store.listJobs()
   const visible = visibleJobs(jobs, feedback, band)
   const counts = { interview: 0, stretch: 0, screened: 0, saved: 0, passed: 0 }
   for (const job of jobs) {
@@ -186,9 +176,10 @@ async function statePayload(desk: Desk, band: "active" | "screened") {
       roles: desk.profile.roles.map((role) => ({ org: role.org, title: role.title, start: role.start, end: role.end }))
     },
     redis: desk.redis,
+    durable: desk.durable,
     schedule: await desk.memory.getSchedule(),
     preferences: await desk.memory.getPreferences(),
-    lastRun: desk.store.lastRun(),
+    lastRun: await desk.store.lastRun(),
     counts,
     jobs: visible.map((job) => ({
       id: job.posting.id,

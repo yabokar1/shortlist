@@ -29,7 +29,7 @@ export async function runSearch(input: {
       try {
         const postings = await board.fetch()
         found += postings.length
-        input.store.upsertPostings(postings, startedAt)
+        await input.store.upsertPostings(postings, startedAt)
         await input.memory.markFetched(board.name, startedAt)
         await input.memory.markSeen(postings.map((posting) => posting.id))
       } catch (error) {
@@ -39,8 +39,8 @@ export async function runSearch(input: {
   }
 
   let ranked = 0
-  for (const job of input.store.listJobs()) {
-    input.store.saveRank(job.posting.id, rankPosting(input.profile, job.posting, input.now, preferences), startedAt)
+  for (const job of await input.store.listJobs()) {
+    await input.store.saveRank(job.posting.id, rankPosting(input.profile, job.posting, input.now, preferences), startedAt)
     ranked += 1
   }
 
@@ -56,6 +56,6 @@ export async function runSearch(input: {
     ranked,
     detail: { refresh: input.refresh, skipped, errors }
   }
-  input.store.saveRun(record)
+  await input.store.saveRun(record)
   return record
 }

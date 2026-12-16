@@ -16,13 +16,13 @@ export type StoredJob = {
 }
 
 export interface JobStore {
-  upsertPostings(postings: Posting[], seenAt: string): void
-  listJobs(): StoredJob[]
-  get(id: string): StoredJob | null
-  saveRank(id: string, rank: Rank, at: string): void
-  setPageText(id: string, text: string): void
-  saveDraft(id: string, draft: DraftBody, at: string): void
-  getDraft(id: string): DraftBody | null
-  saveRun(run: RunRecord): void
-  lastRun(): RunRecord | null
+  upsertPostings(postings: Posting[], seenAt: string): void | Promise<void>
+  listJobs(): StoredJob[] | Promise<StoredJob[]>
+  get(id: string): StoredJob | null | Promise<StoredJob | null>
+  saveRank(id: string, rank: Rank, at: string): void | Promise<void>
+  setPageText(id: string, text: string): void | Promise<void>
+  saveDraft(id: string, draft: DraftBody, at: string): void | Promise<void>
+  getDraft(id: string): DraftBody | null | Promise<DraftBody | null>
+  saveRun(run: RunRecord): void | Promise<void>
+  lastRun(): RunRecord | null | Promise<RunRecord | null>
 }
