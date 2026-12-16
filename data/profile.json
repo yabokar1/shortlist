@@ -1,0 +1,183 @@
+{
+  "name": "Yonis Abokar",
+  "fit": {
+    "prefer": ["Canada", "Remote"],
+    "note": "Used only to judge whether a posting is a realistic fit. Not a line on the resume."
+  },
+  "roles": [
+    {
+      "id": "mueller",
+      "org": "Mueller Co.",
+      "title": "Data Analyst (Data Engineering)",
+      "start": "2025-02",
+      "end": null,
+      "kind": "full-time",
+      "facts": [
+        {
+          "id": "mueller-pipeline",
+          "text": "Own the end-to-end data pipeline consolidating nightly acoustic recordings from 8 North American utility sites into a leak-monitoring dashboard, cutting leak review from hours to a 10-minute daily check.",
+          "skills": []
+        },
+        {
+          "id": "mueller-sensors",
+          "text": "Engineered C# (.NET) services ingesting real-time data from 15 prototype leak sensors sampling at 100–1000 Hz.",
+          "skills": ["csharp", "dotnet"]
+        },
+        {
+          "id": "mueller-fft",
+          "text": "Improved data quality and reduced false leak alerts by 35% by implementing FFT-based acoustic correlation to distinguish and locate leaks on water mains, service lines, and hydrants.",
+          "skills": []
+        },
+        {
+          "id": "mueller-ses",
+          "text": "Replaced manual email reports by automating client alerts with AWS SES.",
+          "skills": ["aws", "ses"]
+        }
+      ]
+    },
+    {
+      "id": "tectmind",
+      "org": "Tectmind",
+      "title": "Software Engineer",
+      "start": "2024-05",
+      "end": "2025-02",
+      "kind": "full-time",
+      "facts": [
+        {
+          "id": "tectmind-agent",
+          "text": "Built an agentic AI assistant with LangGraph and the OpenAI API, using prompt engineering and RAG to turn plain-language questions into PostGIS queries for non-technical users.",
+          "skills": ["langgraph", "openai", "rag", "postgresql", "postgis"]
+        },
+        {
+          "id": "tectmind-etl",
+          "text": "Cut regulatory data refresh time from 2 days to under 1 hour by designing a CSV ETL pipeline into PostgreSQL with PostGIS, served through Node.js and Flask REST APIs to a live Mapbox 3D map.",
+          "skills": ["etl", "postgresql", "postgis", "node", "flask", "rest"]
+        },
+        {
+          "id": "tectmind-latency",
+          "text": "Reduced map query latency by 90% by adding PostGIS spatial indexes and bounding-box filtering so the API returns only features in the visible map area.",
+          "skills": ["postgresql", "postgis"]
+        },
+        {
+          "id": "tectmind-cicd",
+          "text": "Cut release time from 25 to 5 minutes by building CI/CD pipelines in GitHub Actions that automate testing, container builds to ECR, and deployments to AWS (App Runner, EC2, S3, RDS).",
+          "skills": ["githubactions", "docker", "aws"]
+        },
+        {
+          "id": "tectmind-terraform",
+          "text": "Reduced AWS networking costs by 40% by migrating the API to App Runner with Terraform.",
+          "skills": ["aws", "terraform"]
+        }
+      ]
+    },
+    {
+      "id": "dita-swe",
+      "org": "DITA Research Lab",
+      "title": "Software Engineer Intern",
+      "start": "2023-01",
+      "end": "2024-04",
+      "kind": "intern",
+      "facts": [
+        {
+          "id": "dita-platform",
+          "text": "Built a full-stack ML inference platform with an Angular front end and Flask REST API, serving model predictions at request time from Docker and AWS SageMaker endpoints.",
+          "skills": ["angular", "flask", "rest", "docker", "aws", "sagemaker"]
+        },
+        {
+          "id": "dita-elastic",
+          "text": "Enabled privacy-safe search by anonymizing records with the OpenAI API and indexing them in Elasticsearch.",
+          "skills": ["openai", "elasticsearch"]
+        },
+        {
+          "id": "dita-tests",
+          "text": "Caught regressions before release by covering Python services and Node.js microservices with unit and integration tests in pytest and unittest.",
+          "skills": ["python", "node", "pytest", "unittest"]
+        }
+      ]
+    },
+    {
+      "id": "dita-ml",
+      "org": "DITA Research Lab",
+      "title": "Machine Learning Researcher Intern",
+      "start": "2021-05",
+      "end": "2022-08",
+      "kind": "intern",
+      "facts": [
+        {
+          "id": "dita-kafka",
+          "text": "Cut batch query processing time by 83% by parallelizing the data pipeline with multi-threaded Python and Kafka.",
+          "skills": ["python", "kafka"]
+        },
+        {
+          "id": "dita-db2",
+          "text": "Improved CPU, I/O, and buffer estimates for TPC-C workloads by generating SQL query features from IBM Db2 for deep learning models, reaching 91% prediction accuracy on unseen workloads.",
+          "skills": ["sql", "db2"]
+        }
+      ]
+    },
+    {
+      "id": "cibc",
+      "org": "CIBC",
+      "title": "Application Developer Intern",
+      "start": "2019-09",
+      "end": "2020-09",
+      "kind": "intern",
+      "facts": [
+        {
+          "id": "cibc-servicenow",
+          "text": "Cut ticket creation time by 95% by automating ServiceNow ticket creation from SharePoint with a C# and Selenium app.",
+          "skills": ["csharp", "selenium", "servicenow"]
+        },
+        {
+          "id": "cibc-jenkins",
+          "text": "Removed hand-run Layer7 releases by parsing the deployment XML in bash and building, testing, and deploying the artifacts on Jenkins.",
+          "skills": ["bash", "jenkins"]
+        }
+      ]
+    }
+  ],
+  "lines": [
+    {
+      "org": "Skills",
+      "id": "skills-genai",
+      "text": "Generative AI listed on the resume: LLMs (OpenAI, Azure OpenAI), prompt engineering, AI agents, LangGraph, LangChain, RAG.",
+      "skills": ["openai", "langgraph", "langchain", "rag"]
+    },
+    {
+      "org": "Skills",
+      "id": "skills-languages",
+      "text": "Languages listed on the resume: Python, JavaScript, TypeScript, C#, SQL, Java, Bash.",
+      "skills": ["python", "javascript", "typescript", "csharp", "sql", "java", "bash"]
+    },
+    {
+      "org": "Skills",
+      "id": "skills-cloud",
+      "text": "Cloud and DevOps listed on the resume: Azure, AWS, Docker, Terraform, GitHub Actions, Jenkins, Git.",
+      "skills": ["azure", "aws", "docker", "terraform", "githubactions", "jenkins", "git"]
+    },
+    {
+      "org": "Skills",
+      "id": "skills-platforms",
+      "text": "Data and platforms listed on the resume: ServiceNow, IBM Db2, PostgreSQL, PostGIS, Elasticsearch, Redis, Kafka, ETL pipelines.",
+      "skills": ["servicenow", "db2", "postgresql", "postgis", "elasticsearch", "redis", "kafka", "etl"]
+    },
+    {
+      "org": "York University",
+      "id": "edu-york",
+      "text": "York University, Honours Bachelor of Software Engineering, Lassonde School of Engineering.",
+      "skills": ["degree"]
+    },
+    {
+      "org": "Certification",
+      "id": "cert-aws",
+      "text": "AWS Certified Cloud Practitioner, Amazon Web Services, 2024.",
+      "skills": ["aws-cert"]
+    },
+    {
+      "org": "Publication",
+      "id": "pub-learnedwmp",
+      "text": "Co-author, Demo of LearnedWMP: Workload Memory Prediction Using Deep Query Template Representations. ACM.",
+      "skills": []
+    }
+  ]
+}
