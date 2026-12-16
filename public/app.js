@@ -1,96 +1,198 @@
 const app = document.querySelector("#app")
-const status = document.querySelector("#status")
-let band = "active"
+const tabs = [
+  ["interview", "Interview"],
+  ["screened", "Screened"],
+  ["saved", "Saved"],
+  ["passed", "Passed"],
+  ["resume", "Resume"]
+]
+let tab = "interview"
 let state = null
+let resume = null
 let selected = null
 let detail = null
+let screen = "upload"
 
-document.querySelector("#rerank").addEventListener("click", () => run(false))
-document.querySelector("#refresh").addEventListener("click", () => run(true))
+await boot()
 
-await load()
-
-async function load() {
-  const response = await fetch(`/api/state?band=${band}`)
-  state = await response.json()
-  render()
-}
-
-async function run(refresh) {
-  setStatus(refresh ? "Asking the boards…" : "Re-ranking saved postings…")
-  const response = await fetch("/api/runs", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ refresh })
-  })
-  const body = await response.json()
-  if (!response.ok) {
-    setStatus(body.message || "The run did not finish.")
+async function boot() {
+  const response = await fetch("/api/resume")
+  resume = await response.json()
+  if (!resume.uploaded) {
+    screen = "upload"
+    render()
     return
   }
-  const skipped = body.detail?.skipped?.length ? ` Skipped ${body.detail.skipped.join(", ")} because the last fetch was inside six hours.` : ""
-  const errors = body.detail?.errors?.length ? ` ${body.detail.errors.map((error) => `${error.source}: ${error.message}`).join(" ")}` : ""
-  setStatus(`Ranked ${body.ranked}. New postings this fetch: ${body.found}.${skipped}${errors}`)
+  screen = "desk"
   await load()
+}
+
+async function load() {
+  if (tab === "resume") {
+    const response = await fetch("/api/resume")
+    resume = await response.json()
+    render()
+    return
+  }
+  const response = await fetch(`/api/state?tab=${tab}`)
+  state = await response.json()
+  if (state.error === "need_resume") {
+    screen = "upload"
+    render()
+    return
+  }
+  screen = "desk"
+  render()
 }
 
 function render() {
   app.replaceChildren()
-  const layout = document.createElement("div")
-  layout.className = selected ? "layout open" : "layout"
-  layout.append(rail(), list())
-  if (selected) layout.append(detailPane())
-  app.append(layout)
+  if (screen === "upload") {
+    app.append(uploadScreen())
+    return
+  }
+  if (screen === "loading") {
+    app.append(loadingScreen())
+    return
+  }
+  app.append(header(), tabBar())
+  if (tab === "resume") app.append(resumeScreen())
+  else app.append(jobsScreen())
 }
 
-function rail() {
-  const node = document.createElement("aside")
-  node.className = "rail"
-  const counts = state.counts || {}
-  node.append(h2("Resume"))
-  node.append(p(`${state.profile.name}. Full-time span used for years: ${state.profile.fullTime}.`))
-  for (const role of state.profile.roles) {
-    node.append(p(`${role.title}, ${role.org}`))
-  }
-  node.append(h2("Memory"))
-  node.append(p(state.redis ? "Redis is holding seen jobs, saves, passes, and the schedule." : "Saves and passes stay for this run of the site. A restart clears them."))
-  if (state.schedule) {
-    node.append(p(`Next search: ${state.schedule.nextRunAt ? new Date(state.schedule.nextRunAt).toLocaleString() : "after the first run"}.`))
-  }
-  node.append(p(`Interview ${counts.interview || 0} · Stretch ${counts.stretch || 0} · Screened ${counts.screened || 0} · Saved ${counts.saved || 0} · Passed ${counts.passed || 0}`))
-  const exclude = field("Skip phrases", "exclude", (state.preferences?.exclude || []).join(", "))
-  const locations = field("Prefer places", "locations", (state.preferences?.locations || []).join(", "))
-  node.append(exclude.label, locations.label)
-  const save = button("Save preferences", () => savePreferences(exclude.input.value, locations.input.value))
-  const toggle = button(band === "active" ? "Show screened out" : "Show the shortlist", async () => {
-    band = band === "active" ? "screened" : "active"
-    selected = null
-    await load()
+function uploadScreen() {
+  const node = document.createElement("section")
+  node.className = "gate"
+  node.append(tag("p", "kicker", "Job search desk"))
+  node.append(tag("h1", "Shortlist"))
+  node.append(tag("p", "lede", "Upload a resume. The desk reads it, searches public boards, and sorts the postings."))
+  const form = document.createElement("form")
+  form.className = "upload"
+  const input = document.createElement("input")
+  input.type = "file"
+  input.name = "resume"
+  input.accept = ".pdf,.txt,.md,application/pdf,text/plain"
+  input.required = true
+  const submit = button("Upload resume", () => {})
+  submit.className = "solid"
+  submit.type = "submit"
+  form.append(input, submit)
+  form.addEventListener("submit", (event) => {
+    event.preventDefault()
+    if (!input.files?.[0]) return
+    void upload(input.files[0])
   })
-  node.append(save, toggle)
+  node.append(form)
+  if (resume?.uploaded) node.append(button("Back to jobs", () => { screen = "desk"; void load() }))
   return node
+}
+
+function loadingScreen() {
+  const node = document.createElement("section")
+  node.className = "gate"
+  node.append(tag("p", "kicker", "Working"))
+  node.append(tag("h1", "Reading your resume"))
+  node.append(tag("p", "lede", "Searching public boards and ranking the postings against what you uploaded."))
+  const bar = document.createElement("div")
+  bar.className = "bar"
+  node.append(bar)
+  return node
+}
+
+async function upload(file) {
+  screen = "loading"
+  selected = null
+  render()
+  const body = new FormData()
+  body.append("resume", file)
+  const response = await fetch("/api/resume", { method: "POST", body })
+  const payload = await response.json()
+  if (!response.ok) {
+    screen = "upload"
+    render()
+    const note = tag("p", "notes", payload.message || "The resume could not be read.")
+    app.querySelector(".gate")?.append(note)
+    return
+  }
+  tab = "interview"
+  screen = "desk"
+  await boot()
+}
+
+function header() {
+  const node = document.createElement("header")
+  const copy = document.createElement("div")
+  copy.append(tag("p", "kicker", "Job search desk"))
+  copy.append(tag("h1", "Shortlist"))
+  copy.append(tag("p", "lede", resume?.name ? `Ranked against ${resume.name}.` : "Ranked against the uploaded resume."))
+  const actions = document.createElement("div")
+  actions.className = "actions"
+  actions.append(button("Replace resume", () => { screen = "upload"; render() }))
+  node.append(copy, actions)
+  return node
+}
+
+function tabBar() {
+  const node = document.createElement("nav")
+  node.className = "tabs"
+  const counts = state?.counts || {}
+  const numbers = {
+    interview: (counts.interview || 0) + (counts.stretch || 0),
+    screened: counts.screened || 0,
+    saved: counts.saved || 0,
+    passed: counts.passed || 0,
+    resume: ""
+  }
+  for (const [id, label] of tabs) {
+    const item = button(numbers[id] === "" ? label : `${label} ${numbers[id]}`, () => {
+      tab = id
+      selected = null
+      void load()
+    })
+    if (tab === id) item.setAttribute("aria-selected", "true")
+    node.append(item)
+  }
+  return node
+}
+
+function jobsScreen() {
+  const layout = document.createElement("div")
+  layout.className = selected ? "layout open single" : "layout single"
+  layout.append(list())
+  if (selected) layout.append(detailPane())
+  return layout
 }
 
 function list() {
   const node = document.createElement("section")
   node.className = "list"
-  if (!state.jobs.length) {
-    node.append(p(band === "screened" ? "Nothing screened out in the saved postings." : "No shortlist yet. Refresh boards, or the saved postings are all passes."))
+  const jobs = state?.jobs || []
+  if (tab === "interview" && jobs.length && !state?.counts?.interview) {
+    node.append(tag("p", "note", "None of these cleared the interview bar. They are stretch matches."))
+  }
+  if (!jobs.length) {
+    const empty = {
+      interview: "No interview or stretch postings in this search.",
+      screened: "Nothing was screened out.",
+      saved: "You have not saved a posting.",
+      passed: "You have not passed on a posting."
+    }
+    node.append(tag("p", "empty", empty[tab] || "Nothing here."))
     return node
   }
-  for (const job of state.jobs) {
+  for (const job of jobs) {
     const card = document.createElement("button")
     card.type = "button"
     card.className = job.id === selected ? "job on" : "job"
     const title = document.createElement("strong")
     title.textContent = job.title
     card.append(title)
-    card.append(p(`${job.company} · ${job.location || "Location not listed"}`))
+    card.append(tag("p", "", `${job.company} · ${job.location || "Location not listed"}`))
     const row = document.createElement("div")
     row.className = "row"
-    row.append(pill(job.band, `${job.band} · ${job.score}`), span(`${job.sourceLabel} · ${job.overlapCount} resume bullets`))
-    if (job.gapTerms.length) row.append(span(`Do not add ${job.gapTerms.join(", ")}`))
-    if (job.feedback === "save") row.append(span("Saved"))
+    row.append(pill(job.band, `${job.band} · ${job.score}`), tag("span", "meta", `${job.sourceLabel} · ${job.overlapCount} resume bullets`))
+    if (job.gapTerms.length) row.append(tag("span", "meta", `Do not add ${job.gapTerms.join(", ")}`))
+    if (job.feedback === "save") row.append(tag("span", "meta", "Saved"))
     card.append(row)
     card.addEventListener("click", () => openJob(job.id))
     node.append(card)
@@ -98,11 +200,30 @@ function list() {
   return node
 }
 
+function resumeScreen() {
+  const node = document.createElement("section")
+  node.className = "list resume"
+  node.append(tag("h2", resume?.name || "Resume"))
+  if (resume?.roles?.length) {
+    for (const role of resume.roles) {
+      node.append(tag("h3", `${role.title}, ${role.org}`))
+      node.append(tag("p", "meta", `${role.start} – ${role.end || "present"}`))
+      node.append(listOf(role.facts || []))
+    }
+  }
+  node.append(tag("h3", "Uploaded text"))
+  const block = document.createElement("div")
+  block.className = "letter"
+  block.textContent = resume?.text || ""
+  node.append(block)
+  return node
+}
+
 function detailPane() {
   const node = document.createElement("section")
   node.className = "detail"
   node.id = "detail"
-  node.append(p("Loading the posting…"))
+  node.append(tag("p", "", "Loading the posting…"))
   return node
 }
 
@@ -115,11 +236,11 @@ async function openJob(id) {
   if (!node || selected !== id) return
   node.replaceChildren()
   if (!response.ok) {
-    node.append(p(detail.message || "Could not open that posting."))
+    node.append(tag("p", "", detail.message || "Could not open that posting."))
     return
   }
-  node.append(h2(detail.posting.title))
-  node.append(p(`${detail.posting.company} · ${detail.posting.location || ""}`))
+  node.append(tag("h2", detail.posting.title))
+  node.append(tag("p", "", `${detail.posting.company} · ${detail.posting.location || ""}`))
   const source = document.createElement("p")
   source.className = "source"
   source.textContent = `Source: ${detail.sourceLabel}. `
@@ -131,55 +252,46 @@ async function openJob(id) {
   link.textContent = "Open the posting"
   source.append(link)
   node.append(source)
-
   const rank = detail.rank
   if (rank?.blocked?.length) {
-    node.append(h3("Screened out"))
+    node.append(tag("h3", "Screened out"))
     node.append(listOf(rank.blocked))
   }
-  node.append(h3("What matches"))
+  node.append(tag("h3", "What matches"))
   const matches = (rank?.overlaps || []).filter((overlap) => overlap.kind === "bullet")
-  node.append(matches.length ? listOf(matches.map((overlap) => `${overlap.display}: ${overlap.evidence}`)) : p("No role bullet matches a named requirement."))
+  node.append(matches.length ? listOf(matches.map((overlap) => `${overlap.display}: ${overlap.evidence}`)) : tag("p", "", "No role bullet matches a named requirement."))
   if (rank?.resumeMoves?.length) {
-    node.append(h3("Resume notes"))
-    node.append(listOf(rank.resumeMoves))
+    node.append(tag("h3", "Resume notes"))
+    node.append(listOf(rank.resumeMoves.slice(0, 6)))
   }
-
   const controls = document.createElement("div")
   controls.className = "row"
   controls.append(
     button("Draft the letter", () => act("draft")),
     button("Read the public page", () => act("read")),
     button(detail.feedback === "save" ? "Saved" : "Save", () => act("feedback", { decision: "save" })),
-    button("Pass", () => act("feedback", { decision: "pass" })),
-    button("Rephrase", () => act("explain"))
+    button("Pass", () => act("feedback", { decision: "pass" }))
   )
   node.append(controls)
-
   if (detail.draft) node.append(letterBlock(detail.draft))
   if (detail.pageText) {
-    node.append(h3("Public page"))
+    node.append(tag("h3", "Public page"))
     const page = document.createElement("div")
     page.className = "page"
     page.textContent = detail.pageText.slice(0, 2500)
     node.append(page)
   }
-  if (detail.narration) {
-    node.append(h3(`Explanation · ${detail.narration.narrationSource}`))
-    node.append(p(detail.narration.text))
-    node.append(p("The score still comes from the rules engine."))
-  }
 }
 
 function letterBlock(draft) {
   const wrap = document.createElement("div")
-  wrap.append(h3(draft.status === "approved" ? "Letter · ready for you to send" : "Letter"))
+  wrap.append(tag("h3", draft.status === "approved" ? "Letter · ready for you to send" : "Letter"))
   const letter = document.createElement("div")
   letter.className = "letter"
   letter.textContent = draft.letter.map((paragraph) => paragraph.text).join("\n\n")
   wrap.append(letter)
   if (draft.notes?.length) {
-    wrap.append(h3("Not part of the letter"))
+    wrap.append(tag("h3", "Not part of the letter"))
     const notes = document.createElement("div")
     notes.className = "notes"
     notes.textContent = draft.notes.join("\n\n")
@@ -190,9 +302,7 @@ function letterBlock(draft) {
   const box = document.createElement("input")
   box.type = "checkbox"
   checks.append(box, document.createTextNode(" I read the letter and the notes."))
-  const approve = button("I'll send this", () => act("review", { status: "approved", confirmed: box.checked }))
-  const discard = button("Discard", () => act("review", { status: "discarded", confirmed: false }))
-  wrap.append(checks, approve, discard)
+  wrap.append(checks, button("I'll send this", () => act("review", { status: "approved", confirmed: box.checked })), button("Discard", () => act("review", { status: "discarded", confirmed: false })))
   return wrap
 }
 
@@ -203,53 +313,16 @@ async function act(name, body) {
     body: JSON.stringify(body || {})
   })
   const payload = await response.json()
-  if (!response.ok) {
-    setStatus(payload.message || "That did not work.")
-    return
-  }
-  if (name === "feedback" && body.decision === "pass") {
-    selected = null
-    setStatus("Passed. It stays passed.")
+  if (!response.ok) return
+  if (name === "feedback") {
+    if (body.decision === "pass") selected = null
     await load()
+    if (selected) await openJob(selected)
     return
   }
-  if (name === "review" && payload.status === "approved") setStatus("Marked ready. Shortlist did not send it.")
   await openJob(selected)
-  if (name === "explain") {
-    const node = document.querySelector("#detail")
-    if (!node) return
-    node.append(h3(`Explanation · ${payload.narrationSource}`))
-    node.append(p(payload.text))
-    node.append(p("The score still comes from the rules engine."))
-  }
 }
 
-async function savePreferences(exclude, locations) {
-  const response = await fetch("/api/preferences", {
-    method: "PUT",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      exclude: split(exclude),
-      locations: split(locations)
-    })
-  })
-  const body = await response.json()
-  if (!response.ok) {
-    setStatus(body.message || "Could not save preferences.")
-    return
-  }
-  setStatus("Preferences saved. Re-ranking…")
-  await run(false)
-}
-
-function split(value) {
-  return value.split(",").map((item) => item.trim()).filter(Boolean)
-}
-
-function h2(text) { return tag("h2", text) }
-function h3(text) { return tag("h3", text) }
-function p(text) { return tag("p", text) }
-function span(text) { return tag("span", "meta", text) }
 function tag(name, className, text) {
   if (text === undefined) {
     text = className
@@ -257,12 +330,11 @@ function tag(name, className, text) {
   }
   const node = document.createElement(name)
   if (className) node.className = className
-  node.textContent = text
+  if (text) node.textContent = text
   return node
 }
 function pill(bandName, text) {
-  const node = tag("span", `pill ${bandName}`, text)
-  return node
+  return tag("span", `pill ${bandName}`, text)
 }
 function listOf(items) {
   const node = document.createElement("ul")
@@ -276,14 +348,3 @@ function button(text, onClick) {
   node.addEventListener("click", onClick)
   return node
 }
-function field(label, name, value) {
-  const wrap = document.createElement("label")
-  wrap.textContent = label
-  const input = document.createElement("input")
-  input.type = "text"
-  input.name = name
-  input.value = value
-  wrap.append(input)
-  return { label: wrap, input }
-}
-function setStatus(text) { status.textContent = text }
