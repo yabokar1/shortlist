@@ -88,7 +88,7 @@ export function createHandler(deps: { profile: Profile; store: JobStore; memory:
         send(res, 404, { error: "not_found" })
         return
       }
-      const job = deps.store.get(id)
+      const job = await deps.store.get(id)
       if (!job) {
         send(res, 404, { error: "not_found", message: "That posting is not in the desk." })
         return
@@ -98,7 +98,7 @@ export function createHandler(deps: { profile: Profile; store: JobStore; memory:
           posting: job.posting,
           pageText: job.pageText,
           rank: job.rank,
-          draft: deps.store.getDraft(id),
+          draft: await deps.store.getDraft(id),
           sourceLabel: sourceLabel[job.posting.source],
           feedback: await deps.memory.feedbackOf(id)
         })
@@ -124,7 +124,7 @@ export function createHandler(deps: { profile: Profile; store: JobStore; memory:
           send(res, 400, { error: "page", message: page.reason })
           return
         }
-        deps.store.setPageText(id, page.text)
+        await deps.store.setPageText(id, page.text)
         send(res, 200, { text: page.text })
         return
       }
@@ -143,7 +143,7 @@ export function createHandler(deps: { profile: Profile; store: JobStore; memory:
       if (action[2] === "draft") {
         try {
           const draft = draftApplication(deps.profile, job.posting, job.rank)
-          deps.store.saveDraft(id, draft, new Date().toISOString())
+          await deps.store.saveDraft(id, draft, new Date().toISOString())
           send(res, 200, draft)
         } catch (error) {
           if (error instanceof DraftError) {
@@ -160,9 +160,9 @@ export function createHandler(deps: { profile: Profile; store: JobStore; memory:
           send(res, 400, { error: "confirm", message: "Read the letter and the do-not-claim notes, then confirm." })
           return
         }
-        const existing = deps.store.getDraft(id) ?? draftApplication(deps.profile, job.posting, job.rank)
+        const existing = (await deps.store.getDraft(id)) ?? draftApplication(deps.profile, job.posting, job.rank)
         const next = { ...existing, status }
-        deps.store.saveDraft(id, next, new Date().toISOString())
+        await deps.store.saveDraft(id, next, new Date().toISOString())
         send(res, 200, next)
       } catch (error) {
         if (error instanceof DraftError) {
@@ -179,7 +179,7 @@ export function createHandler(deps: { profile: Profile; store: JobStore; memory:
 
 async function sendState(deps: { profile: Profile; store: JobStore; memory: AgentMemory | null }, band: "active" | "screened", res: ServerResponse) {
   const feedback = deps.memory ? await deps.memory.allFeedback() : {}
-  const jobs = deps.store.listJobs()
+  const jobs = await deps.store.listJobs()
   const visible = visibleJobs(jobs, feedback, band)
   const counts = { interview: 0, stretch: 0, screened: 0, saved: 0, passed: 0 }
   for (const job of jobs) {
@@ -201,7 +201,7 @@ async function sendState(deps: { profile: Profile; store: JobStore; memory: Agen
     redis: Boolean(deps.memory),
     schedule: deps.memory ? await deps.memory.getSchedule() : null,
     preferences: deps.memory ? await deps.memory.getPreferences() : null,
-    lastRun: deps.store.lastRun(),
+    lastRun: await deps.store.lastRun(),
     counts,
     jobs: visible.map((job) => ({
       id: job.posting.id,
@@ -252,7 +252,7 @@ if (isMain) {
     memory = null
   }
   const handle = createHandler({ profile, store, memory })
-  if (memory && store.listJobs().length === 0) {
+  if (memory && (await store.listJobs()).length === 0) {
     await runSearch({ profile, memory, store, boards: liveBoards(), now: new Date(), refresh: true })
   }
   if (memory) {
